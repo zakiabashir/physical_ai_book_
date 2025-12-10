@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "app.py",
+      "use": "@vercel/python"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "app.py"
+    }
+  ],
+  "env": {
+    "NEON_CONNECTION_STRING": "@neon-connection-string",
+    "COHERE_API_KEY": "@cohere-api-key",
+    "GEMINI_API_KEY": "@gemini-api-key",
+    "QDRANT_URL": "@qdrant-url",
+    "QDRANT_API_KEY": "@qdrant-api-key"
+  }
+}

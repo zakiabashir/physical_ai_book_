@@ -1,0 +1,53 @@
+[tool.black]
+line-length = 88
+target-version = ['py38']
+include = '\.pyi?$'
+extend-exclude = '''
+/(
+  # directories
+  \.eggs
+  | \.git
+  | \.hg
+  | \.mypy_cache
+  | \.tox
+  | \.venv
+  | build
+  | dist
+)/
+'''
+
+[tool.isort]
+profile = "black"
+multi_line_output = 3
+include_trailing_comma = true
+force_grid_wrap = 0
+use_parentheses = true
+ensure_newline_before_comments = true
+line_length = 88
+
+[tool.poetry]
+name = "physical-ai-book-backend"
+version = "1.0.0"
+description = "Backend API for Physical AI & Humanoid Robotics textbook"
+authors = ["Your Name <your.email@example.com>"]
+
+[tool.poetry.dependencies]
+python = "^3.8"
+fastapi = "^0.110.0"
+uvicorn = {extras = ["standard"], version = "^0.27.1"}
+pydantic = "^2.6.1"
+pydantic-settings = "^2.1.0"
+psycopg2-binary = "^2.9.9"
+python-dotenv = "^1.0.1"
+qdrant-client = "^1.7.0"
+cohere = "^5.5.0"
+tiktoken = "^0.5.2"
+requests = "^2.31.0"
+trafilatura = "^1.6.5"
+agents = "^0.0.24"
+async-openai = "^1.35.3"
+python-multipart = "^0.0.9"
+
+[build-system]
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"

@@ -1,0 +1,659 @@
+openapi: 3.0.3
+info:
+  title: AI Textbook API
+  description: REST API for AI-Native Physical AI & Humanoid Robotics Textbook
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@example.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.textbook.example.com/v1
+    description: Production
+  - url: https://dev-api.textbook.example.com/v1
+    description: Development
+
+paths:
+  # Chat endpoints
+  /chat:
+    post:
+      summary: Send message to RAG chatbot
+      description: Send a question and get an AI response with citations
+      tags:
+        - Chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /chat/session/{session_id}:
+    get:
+      summary: Get chat history
+      description: Retrieve message history for a session
+      tags:
+        - Chat
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Chat history retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatHistory'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # Content endpoints
+  /content:
+    get:
+      summary: List all content
+      description: Get list of all lessons and blog posts
+      tags:
+        - Content
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [lesson, blog, introduction]
+        - name: chapter
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 4
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Content list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentList'
+
+  /content/{slug}:
+    get:
+      summary: Get specific content
+      description: Retrieve full content with metadata
+      tags:
+        - Content
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Content retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # Search endpoints
+  /search:
+    post:
+      summary: Search content
+      description: Semantic and keyword search across all content
+      tags:
+        - Search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  # Utility endpoints
+  /health:
+    get:
+      summary: Health check
+      description: Check system health and dependencies
+      tags:
+        - System
+      responses:
+        '200':
+          description: System healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /stats:
+    get:
+      summary: System statistics
+      description: Get usage statistics and metrics
+      tags:
+        - System
+      responses:
+        '200':
+          description: Statistics retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsResponse'
+
+components:
+  schemas:
+    # Chat schemas
+    ChatRequest:
+      type: object
+      required:
+        - message
+        - session_id
+      properties:
+        message:
+          type: string
+          description: User's question or message
+          maxLength: 2000
+          example: "What is Physical AI?"
+        session_id:
+          type: string
+          description: Anonymous session identifier
+          pattern: '^[a-zA-Z0-9-_]+$'
+          example: "sess_abc123def456"
+        context:
+          type: object
+          description: Optional context from current page
+          properties:
+            chapter:
+              type: integer
+              minimum: 1
+              maximum: 4
+            lesson:
+              type: integer
+              minimum: 1
+              maximum: 4
+
+    ChatResponse:
+      type: object
+      required:
+        - response
+        - sources
+        - session_id
+      properties:
+        response:
+          type: string
+          description: AI-generated answer
+          example: "Physical AI is the integration of artificial intelligence with physical systems..."
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceReference'
+          minItems: 1
+          maxItems: 5
+        session_id:
+          type: string
+          example: "sess_abc123def456"
+        timestamp:
+          type: string
+          format: date-time
+
+    ChatHistory:
+      type: object
+      required:
+        - session_id
+        - messages
+      properties:
+        session_id:
+          type: string
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+
+    ChatMessage:
+      type: object
+      required:
+        - role
+        - content
+        - timestamp
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceReference'
+        timestamp:
+          type: string
+          format: date-time
+
+    SourceReference:
+      type: object
+      required:
+        - content_id
+        - chunk_id
+        - chapter
+        - snippet
+      properties:
+        content_id:
+          type: string
+          format: uuid
+        chunk_id:
+          type: string
+          format: uuid
+        chapter:
+          type: integer
+          minimum: 1
+          maximum: 4
+        lesson:
+          type: integer
+          minimum: 1
+          maximum: 4
+        section:
+          type: string
+        snippet:
+          type: string
+          maxLength: 200
+
+    # Content schemas
+    ContentList:
+      type: object
+      required:
+        - items
+        - total
+        - page
+        - limit
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentSummary'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+
+    ContentSummary:
+      type: object
+      required:
+        - id
+        - slug
+        - title
+        - type
+        - metadata
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        type:
+          type: string
+          enum: [lesson, blog, introduction]
+        chapter:
+          type: integer
+          minimum: 1
+          maximum: 4
+        lesson:
+          type: integer
+          minimum: 1
+          maximum: 4
+        metadata:
+          $ref: '#/components/schemas/ContentMetadata'
+
+    ContentDetail:
+      type: object
+      required:
+        - id
+        - slug
+        - title
+        - type
+        - metadata
+        - content
+        - chunks
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        type:
+          type: string
+          enum: [lesson, blog, introduction]
+        chapter:
+          type: integer
+          minimum: 1
+          maximum: 4
+        lesson:
+          type: integer
+          minimum: 1
+          maximum: 4
+        metadata:
+          $ref: '#/components/schemas/ContentMetadata'
+        content:
+          type: string
+          description: Full markdown content
+        chunks:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              chunk_index:
+                type: integer
+              text_preview:
+                type: string
+
+    ContentMetadata:
+      type: object
+      required:
+        - duration
+        - difficulty
+        - learning_objectives
+        - tags
+      properties:
+        duration:
+          type: string
+          pattern: '^\d+ min$'
+          example: "45 min"
+        difficulty:
+          type: string
+          enum: [Beginner, Intermediate, Advanced]
+        prerequisites:
+          type: array
+          items:
+            type: string
+        learning_objectives:
+          type: array
+          items:
+            type: string
+        tags:
+          type: array
+          items:
+            type: string
+        author:
+          type: string
+        publish_date:
+          type: string
+          format: date
+
+    # Search schemas
+    SearchRequest:
+      type: object
+      required:
+        - query
+      properties:
+        query:
+          type: string
+          maxLength: 500
+          example: "robotics sensors"
+        filters:
+          type: object
+          properties:
+            type:
+              type: string
+              enum: [lesson, blog, introduction]
+            chapter:
+              type: integer
+              minimum: 1
+              maximum: 4
+            difficulty:
+              type: string
+              enum: [Beginner, Intermediate, Advanced]
+        limit:
+          type: integer
+          default: 10
+          minimum: 1
+          maximum: 50
+        hybrid:
+          type: boolean
+          default: true
+          description: Enable hybrid semantic + keyword search
+
+    SearchResponse:
+      type: object
+      required:
+        - results
+        - total
+        - query
+        - took
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchResult'
+        total:
+          type: integer
+          minimum: 0
+        query:
+          type: string
+        took:
+          type: number
+          description: Search time in milliseconds
+
+    SearchResult:
+      type: object
+      required:
+        - content_id
+        - chunk_id
+        - score
+        - snippet
+        - context
+      properties:
+        content_id:
+          type: string
+          format: uuid
+        chunk_id:
+          type: string
+          format: uuid
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+        snippet:
+          type: string
+        context:
+          type: object
+          properties:
+            chapter:
+              type: integer
+            lesson:
+              type: integer
+            section:
+              type: string
+            title:
+              type: string
+
+    # System schemas
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - timestamp
+        - services
+      properties:
+        status:
+          type: string
+          enum: [healthy, degraded, unhealthy]
+        timestamp:
+          type: string
+          format: date-time
+        services:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              status:
+                type: string
+                enum: [healthy, unhealthy]
+              latency_ms:
+                type: number
+              error:
+                type: string
+
+    StatsResponse:
+      type: object
+      properties:
+        content_stats:
+          type: object
+          properties:
+            total_lessons:
+              type: integer
+            total_blogs:
+              type: integer
+            total_chunks:
+              type: integer
+        usage_stats:
+          type: object
+          properties:
+            daily_chats:
+              type: integer
+            daily_searches:
+              type: integer
+            active_sessions:
+              type: integer
+        system_stats:
+          type: object
+          properties:
+            avg_response_time_ms:
+              type: number
+            avg_chat_latency_ms:
+              type: number
+            storage_used_mb:
+              type: number
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - error
+              - message
+            properties:
+              error:
+                type: string
+                enum: [validation_error, invalid_input]
+              message:
+                type: string
+              details:
+                type: object
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - error
+              - message
+            properties:
+              error:
+                type: string
+                enum: [not_found]
+              message:
+                type: string
+
+    RateLimited:
+      description: Too many requests
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - error
+              - message
+            properties:
+              error:
+                type: string
+                enum: [rate_limited]
+              message:
+                type: string
+              retry_after:
+                type: integer
+                description: Seconds to wait before retry
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - error
+              - message
+            properties:
+              error:
+                type: string
+                enum: [internal_error]
+              message:
+                type: string
+              request_id:
+                type: string
+                description: For debugging
+
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+security:
+  - ApiKeyAuth: []
